@@ -64,3 +64,164 @@ button.main:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
   <div class="timer" style="font-size:30px" id="endTxt">ዙሩ አልቋል</div>
   <button class="main" id="againBtn">ቀጣይ ዙር</button>
 </div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDYOJ6PYcnbXE3mcu56_xQ2C2h-LKHnAj4",
+  authDomain: "bingo-bac7e.firebaseapp.com",
+  databaseURL: "https://bingo-bac7e-default-rtdb.firebaseio.com",
+  projectId: "bingo-bac7e",
+  storageBucket: "bingo-bac7e.firebasestorage.app",
+  messagingSenderId: "830754729024",
+  appId: "1:830754729024:web:29053f5b34f7e6fab2c3a5"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+const UID = tgUser ? String(tgUser.id) : (localStorage.getItem('uid') || (() => { const x = 'guest' + Math.floor(Math.random() * 1e9); localStorage.setItem('uid', x); return x; })());
+
+const CARD_PRICE = 10, MAX_CARDS = 5, TOTAL_CARDS = 250;
+const $ = id => document.getElementById(id);
+const LET = ['B', 'I', 'N', 'G', 'O'];
+let balance = 0, round = null, myPicks = [], timerHandle = null;
+let auto = true, marks = {}, lastSpoken = 0;
+
+function seeded(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+function makeCard(n) {
+  const rnd = seeded(n * 7919 + 13);
+  const ranges = [[1, 15], [16, 30], [31, 45], [46, 60], [61, 75]];
+  const cols = ranges.map(([a, b]) => {
+    const pool = []; for (let i = a; i <= b; i++) pool.push(i);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    return pool.slice(0, 5);
+  });
+  cols[2][2] = 0;
+  return cols;
+}
+function letterOf(n) { return LET[Math.min(4, Math.floor((n - 1) / 15))]; }
+function calledSet() { return new Set(Object.values((round && round.called) || {})); }
+function show(id) { document.querySelectorAll('.screen').forEach(x => x.classList.remove('active')); $(id).classList.add('active'); }
+function msg(t) { $('pickMsg').textContent = t; }
+
+onValue(ref(db, 'users/' + UID + '/balance'), s => { balance = s.val() || 0; $('bal').textContent = 'ሒሳብ: ' + balance + ' ብር'; });
+onValue(ref(db, 'round'), s => { round = s.val(); render(); });
+
+function render() {
+  if (!round) { $('phase').textContent = 'ዙር የለም'; return; }
+  myPicks = Object.entries(round.cards || {}).filter(([k, v]) => v === UID).map(([k]) => Number(k));
+  if (round.phase === 'pick') { show('s-pick'); $('phase').textContent = 'ምርጫ'; drawGrid(); startTimer(round.pickEnds); }
+  else if (round.phase === 'play') { show('s-game'); $('phase').textContent = 'ጥሪ'; drawGame(); }
+  else { show('s-end'); $('phase').textContent = 'አልቋል'; $('endTxt').textContent = round.winnerName ? 'አሸናፊ: ' + round.winnerName : 'ዙሩ አልቋል'; }
+}
+
+function startTimer(endMs) {
+  clearInterval(timerHandle);
+  const tick = () => { $('pickTimer').textContent = Math.max(0, Math.ceil((endMs - Date.now()) / 1000)); };
+  tick(); timerHandle = setInterval(tick, 250);
+}
+
+function drawGrid() {
+  const g = $('grid250'); g.innerHTML = '';
+  for (let i = 1; i <= TOTAL_CARDS; i++) {
+    const owner = (round.cards || {})[i];
+    const b = document.createElement('button');
+    b.className = 'pick' + (owner === UID ? ' mine' : owner ? ' taken' : '');
+    b.textContent = i; b.onclick = () => pickCard(i); g.appendChild(b);
+  }
+  $('pickMsg').textContent = 'የእርስዎ ካርዶች: ' + myPicks.length + ' / ' + MAX_CARDS;
+}
+
+async function pickCard(n) {
+  if (!round || round.phase !== 'pick' || Date.now() > round.pickEnds) return msg('የምርጫ ጊዜ አልቋል።');
+  const owner = (round.cards || {})[n];
+  if (owner === UID) return;
+  if (owner) return msg('ይህ ካርድ ተይዟል።');
+  if (myPicks.length >= MAX_CARDS) return msg('ከአምስት ካርድ በላይ አይችሉም።');
+  if (balance < CARD_PRICE) return msg('ሒሳብዎ አይበቃም። ዲፖዚት ያድርጉ።');
+  const cardRef = ref(db, 'round/cards/' + n);
+  const res = await runTransaction(cardRef, cur => cur === null ? UID : undefined);
+  if (!res.committed) return msg('ይህ ካርድ ተይዟል።');
+  const pay = await runTransaction(ref(db, 'users/' + UID + '/balance'), b => (b || 0) >= CARD_PRICE ? (b || 0) - CARD_PRICE : undefined);
+  if (!pay.committed) { await set(cardRef, null); msg('ሒሳብዎ አይበቃም።'); }
+}
+
+function drawGame() {
+  const list = Object.values(round.called || {});
+  const cur = list.length ? list[list.length - 1] : null;
+  $('ballL').textContent = cur ? letterOf(cur) : '-';
+  $('ballN').textContent = cur || '?';
+  $('called').innerHTML = list.slice().reverse().slice(0, 14).map(n => '<span>' + letterOf(n) + n + '</span>').join('');
+  if (cur && cur !== lastSpoken) { lastSpoken = cur; speak(cur); const b = $('ball'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
+  const cs = calledSet();
+  const box = $('myCards'); box.innerHTML = '';
+  if (!myPicks.length) $('gameMsg').textContent = 'በዚህ ዙር ካርድ አልያዙም፣ ይመለከታሉ።';
+  myPicks.forEach(no => {
+    const cols = makeCard(no);
+    const div = document.createElement('div'); div.className = 'card';
+    let html = '<h4>ካርድ ቁጥር ' + no + '</h4><div class="row">' + ['#f0466e', '#ff9500', '#00d9a3', '#4169e1', '#9b4de0'].map((c, i) => '<div class="hd" style="background:' + c + '">' + LET[i] + '</div>').join('') + '</div>';
+    for (let r = 0; r < 5; r++) {
+      html += '<div class="row">';
+      for (let c = 0; c < 5; c++) {
+        const v = cols[c][r];
+        if (v === 0) { html += '<div class="c free">★</div>'; continue; }
+        const m = marks[no] || (marks[no] = new Set());
+        const hit = auto ? cs.has(v) : m.has(v);
+        html += '<div class="c' + (hit ? ' hit' : '') + '" data-card="' + no + '" data-n="' + v + '">' + v + '</div>';
+      }
+      html += '</div>';
+    }
+    div.innerHTML = html; box.appendChild(div);
+  });
+  if (!$('autoToggle')) {
+    const b = document.createElement('button'); b.id = 'autoToggle'; b.className = 'chip';
+    b.textContent = auto ? 'አውቶ: በርቷል' : 'አውቶ: ጠፍቷል';
+    b.onclick = () => { auto = !auto; b.textContent = auto ? 'አውቶ: በርቷል' : 'አውቶ: ጠፍቷል'; drawGame(); };
+    document.querySelector('.top').appendChild(b);
+  }
+}
+
+$('myCards').addEventListener('click', e => {
+  const t = e.target;
+  if (auto || !t.dataset || !t.dataset.n) return;
+  const no = t.dataset.card, n = Number(t.dataset.n);
+  if (!calledSet().has(n)) { $('gameMsg').textContent = 'ይህ ቁጥር ገና አልተጠራም።'; return; }
+  const m = marks[no] || (marks[no] = new Set());
+  m.has(n) ? m.delete(n) : m.add(n);
+  drawGame();
+});
+
+const audio = new Audio('numbers.mp3');
+function speak(n) {
+  const SEG = window.NUMBER_SEGMENTS;
+  if (!SEG || !SEG[n]) return;
+  const [s, e] = SEG[n];
+  audio.currentTime = s; audio.play().catch(() => {});
+  setTimeout(() => audio.pause(), (e - s) * 1000);
+}
+
+$('bingoBtn').onclick = async () => {
+  if (!myPicks.length) return;
+  const cs = calledSet();
+  for (const no of myPicks) {
+    const cols = makeCard(no);
+    const ok = (a, b) => cols[a][b] === 0 || cs.has(cols[a][b]);
+    let win = false;
+    for (let i = 0; i < 5 && !win; i++) win = [0, 1, 2, 3, 4].every(j => ok(i, j)) || [0, 1, 2, 3, 4].every(j => ok(j, i));
+    if (!win) win = [0, 1, 2, 3, 4].every(i => ok(i, i)) || [0, 1, 2, 3, 4].every(i => ok(i, 4 - i));
+    if (win) {
+      await set(ref(db, 'claims/' + UID), { card: no, at: Date.now() });
+      $('gameMsg').textContent = 'ቢንጎ ተልኳል፣ እየተረጋገጠ ነው...';
+      return;
+    }
+  }
+  $('gameMsg').textContent = 'እስካሁን ቢንጎ የለዎትም።';
+};
+$('againBtn').onclick = () => { marks = {}; lastSpoken = 0; };
+</script>
+</body>
+</html>
