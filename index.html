@@ -195,13 +195,8 @@
   }
 
   /* ---- Amharic number words ---- */
-  var ones = ['', 'አንድ', 'ሁለት', 'ሦስት', 'አራት', 'አምስት', 'ስድስት', 'ሰባት', 'ስምንት', 'ዘጠኝ'];
-  var tens = ['', 'አሥር', 'ሃያ', 'ሠላሳ', 'አርባ', 'ሃምሳ', 'ስድሳ', 'ሰባ', 'ሰማንያ', 'ዘጠና'];
-  function amharicNumber(n) {
-    if (n < 10) return ones[n];
-    var t = Math.floor(n / 10), o = n % 10;
-    return o === 0 ? tens[t] : tens[t] + ' ' + ones[o];
-  }
+  var words = ['', 'አንድ', 'ሁለት', 'ሦስት', 'አራት', 'አምስት', 'ስድስት', 'ሰባት', 'ስምንት', 'ዘጠኝ', 'አሥር', 'አሥራ አንድ', 'አሥራ ሁለት', 'አሥራ ሦስት', 'አሥራ አራት', 'አሥራ አምስት', 'አሥራ ስድስት', 'አሥራ ሰባት', 'አሥራ ስምንት', 'አሥራ ዘጠኝ', 'ሃያ', 'ሃያ አንድ', 'ሃያ ሁለት', 'ሃያ ሦስት', 'ሃያ አራት', 'ሃያ አምስት', 'ሃያ ስድስት', 'ሃያ ሰባት', 'ሃያ ስምንት', 'ሃያ ዘጠኝ', 'ሠላሳ', 'ሠላሳ አንድ', 'ሠላሳ ሁለት', 'ሠላሳ ሦስት', 'ሠላሳ አራት', 'ሠላሳ አምስት', 'ሠላሳ ስድስት', 'ሠላሳ ሰባት', 'ሠላሳ ስምንት', 'ሠላሳ ዘጠኝ', 'አርባ', 'አርባ አንድ', 'አርባ ሁለት', 'አርባ ሦስት', 'አርባ አራት', 'አርባ አምስት', 'አርባ ስድስት', 'አርባ ሰባት', 'አርባ ስምንት', 'አርባ ዘጠኝ', 'ሃምሳ', 'ሃምሳ አንድ', 'ሃምሳ ሁለት', 'ሃምሳ ሦስት', 'ሃምሳ አራት', 'ሃምሳ አምስት', 'ሃምሳ ስድስት', 'ሃምሳ ሰባት', 'ሃምሳ ስምንት', 'ሃምሳ ዘጠኝ', 'ስድሳ', 'ስድሳ አንድ', 'ስድሳ ሁለት', 'ስድሳ ሦስት', 'ስድሳ አራት', 'ስድሳ አምስት', 'ስድሳ ስድስት', 'ስድሳ ሰባት', 'ስድሳ ስምንት', 'ስድሳ ዘጠኝ', 'ሰባ', 'ሰባ አንድ', 'ሰባ ሁለት', 'ሰባ ሦስት', 'ሰባ አራት', 'ሰባ አምስት'];
+  function amharicNumber(n) { return words[n]; }
 
   /* ---- Speech ---- */
   var voice = null;
@@ -213,14 +208,27 @@
     }
   }
   if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  var netAudio = null;
+  function speakNet(text) {
+    try {
+      if (netAudio) netAudio.pause();
+      var url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=am&q=' + encodeURIComponent(text);
+      netAudio = new Audio(url);
+      netAudio.play().catch(function () {});
+    } catch (e) {}
+  }
   function speak(text) {
-    if (!soundOn || !window.speechSynthesis) return;
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'am-ET';
-    if (voice) u.voice = voice;
-    u.rate = 0.9;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    if (!soundOn) return;
+    if (voice && window.speechSynthesis) {
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = 'am-ET';
+      u.voice = voice;
+      u.rate = 0.9;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } else {
+      speakNet(text);
+    }
   }
   function toggleSound() {
     soundOn = !soundOn;
