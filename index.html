@@ -3,442 +3,64 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>My Bingo</title>
+<title>ቢንጎ</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: 'Segoe UI', Roboto, sans-serif;
-    min-height: 100vh;
-    background: linear-gradient(135deg, #1a0b3d, #3a0ca3, #7209b7, #f72585);
-    background-size: 400% 400%;
-    animation: bgmove 12s ease infinite;
-    color: #fff; padding: 12px;
-    display: flex; flex-direction: column; align-items: center;
-  }
-  @keyframes bgmove { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
-  h1 {
-    font-size: 28px; margin: 4px 0 2px;
-    background: linear-gradient(90deg, #ffd60a, #ff9e00, #ff4d6d, #4cc9f0);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  }
-  .sub { font-size: 13px; opacity: .85; margin-bottom: 8px; }
-
-  /* ---- auto / manual switch ---- */
-  .modebar {
-    display: flex; align-items: center; gap: 10px;
-    background: rgba(255,255,255,.15); border-radius: 30px;
-    padding: 6px 14px; margin-bottom: 10px; font-weight: 800; font-size: 14px;
-  }
-  .switch { position: relative; width: 54px; height: 28px; }
-  .switch input { display: none; }
-  .slider {
-    position: absolute; inset: 0; background: #6c6c8a; border-radius: 28px;
-    transition: background .25s;
-  }
-  .slider:before {
-    content: ''; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
-    background: #fff; border-radius: 50%; transition: transform .25s;
-  }
-  .switch input:checked + .slider { background: #06d6a0; }
-  .switch input:checked + .slider:before { transform: translateX(26px); }
-
-  .machine {
-    position: relative; width: 150px; height: 150px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(255,255,255,.08) 60%);
-    border: 4px solid rgba(255,255,255,.55);
-    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 0 30px rgba(255,255,255,.2);
-    overflow: hidden; margin-bottom: 6px;
-  }
-  .mini {
-    position: absolute; width: 26px; height: 26px; border-radius: 50%;
-    font-size: 11px; font-weight: 900; color: #fff;
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: inset -3px -3px 6px rgba(0,0,0,.3);
-  }
-  .machine.spin .mini { animation: bounce 0.45s linear infinite alternate; }
-  @keyframes bounce {
-    0%   { transform: translate(0,0) rotate(0deg); }
-    25%  { transform: translate(38px,-30px) rotate(90deg); }
-    50%  { transform: translate(-30px,40px) rotate(200deg); }
-    75%  { transform: translate(34px,26px) rotate(300deg); }
-    100% { transform: translate(-36px,-34px) rotate(400deg); }
-  }
-  .tube { width: 70px; height: 14px; border-radius: 0 0 14px 14px; background: rgba(255,255,255,.35); margin-bottom: 4px; }
-  .ball {
-    width: 96px; height: 96px; border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, #fff, #ffd60a 40%, #ff7b00);
-    color: #3a0ca3; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; font-weight: 900;
-    box-shadow: 0 8px 24px rgba(0,0,0,.45); margin-bottom: 8px;
-  }
-  .ball small { font-size: 18px; line-height: 1; }
-  .ball span { font-size: 36px; line-height: 1; }
-  .ball.drop { animation: drop .9s cubic-bezier(.3,1.5,.5,1); }
-  @keyframes drop {
-    0%   { transform: translateY(-120px) scale(.3) rotate(-300deg); opacity: 0; }
-    60%  { transform: translateY(8px) scale(1.1) rotate(10deg); opacity: 1; }
-    100% { transform: translateY(0) scale(1) rotate(0); }
-  }
-  .history { display: flex; gap: 6px; margin-bottom: 10px; min-height: 28px; flex-wrap: wrap; justify-content: center; max-width: 380px; }
-  .chip { padding: 4px 9px; border-radius: 14px; font-size: 12px; font-weight: 700; color: #fff; }
-
-  .card {
-    width: 100%; max-width: 380px;
-    background: rgba(255,255,255,.12); backdrop-filter: blur(10px);
-    border-radius: 20px; padding: 12px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.35);
-    border: 1px solid rgba(255,255,255,.25);
-  }
-  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
-  .head { text-align: center; font-weight: 900; font-size: 22px; padding: 6px 0; border-radius: 10px; color: #fff; }
-  .cell {
-    aspect-ratio: 1; border-radius: 12px;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 19px; font-weight: 800; color: #1a0b3d;
-    background: #fff; transition: transform .15s;
-    box-shadow: 0 3px 0 rgba(0,0,0,.25);
-  }
-  .cell.marked {
-    color: #fff; animation: stamp .35s ease;
-    box-shadow: inset 0 0 0 3px rgba(255,255,255,.7), 0 0 14px rgba(255,255,255,.5);
-  }
-  .cell.still { animation: none; }
-  .cell.shake { animation: shake .35s ease; }
-  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
-  @keyframes stamp { 0%{transform:scale(1.4)} 100%{transform:scale(1)} }
-  .free { background: linear-gradient(135deg, #ffd60a, #ff7b00) !important; font-size: 24px; }
-  .line { animation: glow .7s ease infinite alternate !important; outline: 3px solid #fff; }
-  @keyframes glow { from{box-shadow:0 0 6px #fff} to{box-shadow:0 0 24px #ffd60a, 0 0 38px #ff4d6d} }
-
-  .btns { display: flex; gap: 10px; margin-top: 12px; width: 100%; max-width: 380px; }
-  button.main {
-    flex: 1; padding: 14px; border: none; border-radius: 14px;
-    font-size: 16px; font-weight: 800; color: #fff;
-    box-shadow: 0 5px 0 rgba(0,0,0,.3);
-  }
-  button.main:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
-  button.main:disabled { opacity: .6; }
-  .b-new { background: linear-gradient(135deg, #4cc9f0, #4361ee); }
-  .b-call { background: linear-gradient(135deg, #ff9e00, #ff4d6d); }
-  .b-bingo { background: linear-gradient(135deg, #06d6a0, #118ab2); }
-  .b-sound { background: linear-gradient(135deg, #9d4edd, #5a189a); flex: 0 0 60px; }
-  #msg {
-    position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%) scale(0);
-    background: linear-gradient(135deg, #ffd60a, #ff4d6d); color: #fff;
-    padding: 24px 34px; border-radius: 24px; font-size: 34px; font-weight: 900;
-    text-align: center; z-index: 10; transition: transform .35s cubic-bezier(.2,1.6,.4,1);
-    box-shadow: 0 0 60px rgba(255,214,10,.8);
-  }
-  #msg.show { transform: translate(-50%,-50%) scale(1); }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Noto Sans Ethiopic',Roboto,sans-serif;background:radial-gradient(circle at 20% 0%,#7b2ff7 0%,#3b0a8f 45%,#1a0446 100%);background-attachment:fixed;color:#fff;min-height:100vh;padding:12px 12px 40px}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap}
+.chip{background:rgba(255,255,255,.14);backdrop-filter:blur(8px);padding:8px 14px;border-radius:16px;font-weight:800;font-size:14px;border:1px solid rgba(255,255,255,.18)}
+button.chip{color:#fff;font-family:inherit}
+.screen{display:none;animation:fade .35s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.timer{font-size:56px;font-weight:900;text-align:center;margin:4px 0;text-shadow:0 0 24px rgba(255,210,0,.6)}
+.msg{text-align:center;font-weight:700;min-height:22px;margin:6px 0;color:#ffe680}
+.grid250{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:10px 0}
+.pick{background:#fff;color:#1a0a4a;border-radius:12px;padding:12px 0;font-weight:900;font-size:16px;border:0;box-shadow:0 4px 0 rgba(0,0,0,.25);transition:transform .1s;font-family:inherit}
+.pick:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.pick.mine{background:linear-gradient(135deg,#ffd200,#ff9500);color:#fff}
+.pick.taken{background:rgba(255,255,255,.14);color:rgba(255,255,255,.35);box-shadow:none}
+.ball{width:150px;height:150px;margin:10px auto;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fffbd0,#ffd200 48%,#ff8a00);color:#2a0a6a;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 14px 36px rgba(0,0,0,.45),0 0 40px rgba(255,200,0,.45);animation:pop .5s ease}
+@keyframes pop{0%{transform:scale(.3) rotate(-40deg);opacity:0}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.ball small{font-size:26px;font-weight:900}
+.ball b{font-size:60px;line-height:1;font-weight:900}
+.called{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}
+.called span{background:rgba(255,255,255,.18);padding:5px 11px;border-radius:12px;font-weight:800;font-size:13px}
+.card{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:20px;padding:12px;margin:12px 0;backdrop-filter:blur(6px)}
+.card h4{text-align:center;margin-bottom:8px;font-weight:800}
+.row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:6px}
+.hd{border-radius:10px;text-align:center;font-weight:900;padding:7px 0}
+.c{background:#fff;color:#1a0a4a;border-radius:10px;padding:11px 0;text-align:center;font-weight:900;font-size:16px;box-shadow:0 3px 0 rgba(0,0,0,.2);transition:all .25s}
+.c.hit{background:linear-gradient(135deg,#00e0a8,#0090c8);color:#fff;transform:scale(1.04);box-shadow:0 0 14px rgba(0,224,168,.7)}
+.c.free{background:linear-gradient(135deg,#ffd200,#ff8a00);color:#fff}
+button.main{width:100%;padding:16px;border:0;border-radius:18px;font-size:20px;font-weight:900;color:#fff;background:linear-gradient(135deg,#00e0a8,#0090c8);margin-top:10px;box-shadow:0 6px 0 rgba(0,0,0,.25);font-family:inherit}
+button.main:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
 </style>
 </head>
 <body>
-  <h1>My Bingo</h1>
-  <div class="sub">Every Square Counts!</div>
 
-  <div class="modebar">
-    <span id="modeLabel">አውቶ ጠፍቷል</span>
-    <label class="switch">
-      <input type="checkbox" id="autoSwitch" onchange="setAuto(this.checked)">
-      <span class="slider"></span>
-    </label>
-  </div>
+<div class="top">
+  <div class="chip" id="bal">ሒሳብ: 0 ብር</div>
+  <div class="chip" id="phase">...</div>
+</div>
 
-  <div class="machine" id="machine"></div>
-  <div class="tube"></div>
-  <div class="ball" id="ball"><small>-</small><span>?</span></div>
-  <div class="history" id="history"></div>
+<div class="screen active" id="s-pick">
+  <div class="timer" id="pickTimer">30</div>
+  <div class="msg" id="pickMsg">ካርድ ይምረጡ (እስከ 5 ካርድ)</div>
+  <div class="grid250" id="grid250"></div>
+</div>
 
-  <div class="card">
-    <div class="grid" id="heads"></div>
-    <div class="grid" id="grid" style="margin-top:8px"></div>
-  </div>
+<div class="screen" id="s-game">
+  <div class="ball" id="ball"><small id="ballL">-</small><b id="ballN">?</b></div>
+  <div class="called" id="called"></div>
+  <div id="myCards"></div>
+  <div class="msg" id="gameMsg"></div>
+  <button class="main" id="bingoBtn">ቢንጎ!</button>
+</div>
 
-  <div class="btns">
-    <button class="main b-new" onclick="newCard()">አዲስ ካርድ</button>
-    <button class="main b-call" id="callBtn" onclick="callNumber()">ቁጥር ጥራ</button>
-    <button class="main b-sound" id="soundBtn" onclick="toggleSound()">ድምፅ</button>
-  </div>
-  <div class="btns" id="bingoRow">
-    <button class="main b-bingo" onclick="claimBingo()">ቢንጎ!</button>
-  </div>
-
-  <div id="msg"></div>
-
-<script>
-  var tg = window.Telegram && window.Telegram.WebApp;
-  if (tg) { tg.ready(); tg.expand(); }
-
-  var letters = ['B','I','N','G','O'];
-  var colors  = ['#ef476f','#ff9e00','#06d6a0','#4361ee','#9d4edd'];
-  var ranges  = [[1,15],[16,30],[31,45],[46,60],[61,75]];
-
-  var card = [], marked = [], called = [], pool = [];
-  var busy = false, soundOn = true, won = false, auto = false;
-
-  function rand(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
-
-  /* ---- Auto / manual switch ---- */
-  function setAuto(on) {
-    auto = on;
-    document.getElementById('modeLabel').textContent = on ? 'አውቶ በርቷል' : 'አውቶ ጠፍቷል';
-    document.getElementById('bingoRow').style.display = on ? 'none' : 'flex';
-    if (on) {
-      /* mark everything already called */
-      for (var c = 0; c < 5; c++) for (var r = 0; r < 5; r++) {
-        if (card[c][r] !== 0 && called.indexOf(card[c][r]) >= 0) marked[c][r] = true;
-      }
-      render([]);
-      checkWin();
-    }
-  }
-
-  /* ---- Amharic number words ---- */
-  var words = ['', 'አንድ', 'ሁለት', 'ሦስት', 'አራት', 'አምስት', 'ስድስት', 'ሰባት', 'ስምንት', 'ዘጠኝ', 'አሥር', 'አሥራ አንድ', 'አሥራ ሁለት', 'አሥራ ሦስት', 'አሥራ አራት', 'አሥራ አምስት', 'አሥራ ስድስት', 'አሥራ ሰባት', 'አሥራ ስምንት', 'አሥራ ዘጠኝ', 'ሃያ', 'ሃያ አንድ', 'ሃያ ሁለት', 'ሃያ ሦስት', 'ሃያ አራት', 'ሃያ አምስት', 'ሃያ ስድስት', 'ሃያ ሰባት', 'ሃያ ስምንት', 'ሃያ ዘጠኝ', 'ሠላሳ', 'ሠላሳ አንድ', 'ሠላሳ ሁለት', 'ሠላሳ ሦስት', 'ሠላሳ አራት', 'ሠላሳ አምስት', 'ሠላሳ ስድስት', 'ሠላሳ ሰባት', 'ሠላሳ ስምንት', 'ሠላሳ ዘጠኝ', 'አርባ', 'አርባ አንድ', 'አርባ ሁለት', 'አርባ ሦስት', 'አርባ አራት', 'አርባ አምስት', 'አርባ ስድስት', 'አርባ ሰባት', 'አርባ ስምንት', 'አርባ ዘጠኝ', 'ሃምሳ', 'ሃምሳ አንድ', 'ሃምሳ ሁለት', 'ሃምሳ ሦስት', 'ሃምሳ አራት', 'ሃምሳ አምስት', 'ሃምሳ ስድስት', 'ሃምሳ ሰባት', 'ሃምሳ ስምንት', 'ሃምሳ ዘጠኝ', 'ስድሳ', 'ስድሳ አንድ', 'ስድሳ ሁለት', 'ስድሳ ሦስት', 'ስድሳ አራት', 'ስድሳ አምስት', 'ስድሳ ስድስት', 'ስድሳ ሰባት', 'ስድሳ ስምንት', 'ስድሳ ዘጠኝ', 'ሰባ', 'ሰባ አንድ', 'ሰባ ሁለት', 'ሰባ ሦስት', 'ሰባ አራት', 'ሰባ አምስት'];
-  function amharicNumber(n) { return words[n]; }
-
-  /* ---- Speech ---- */
-  var voice = null;
-  function pickVoice() {
-    var vs = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-    voice = null;
-    for (var i = 0; i < vs.length; i++) {
-      if (vs[i].lang && vs[i].lang.toLowerCase().indexOf('am') === 0) { voice = vs[i]; break; }
-    }
-  }
-  if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  var netAudio = null;
-  function speakNet(text) {
-    try {
-      if (netAudio) netAudio.pause();
-      var url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=am&q=' + encodeURIComponent(text);
-      netAudio = new Audio(url);
-      netAudio.play().catch(function () {});
-    } catch (e) {}
-  }
-  var clipAudio = null;
-  function playClip(n) {
-    if (!soundOn) return;
-    try {
-      if (clipAudio) clipAudio.pause();
-      clipAudio = new Audio('audio/' + n + '.mp3');
-      clipAudio.onerror = function () { speak(['ቢ','አይ','ኤን','ጂ','ኦ'][Math.floor((n - 1) / 15)] + '፣ ' + amharicNumber(n)); };
-      clipAudio.play().catch(function () {});
-    } catch (e) {}
-  }
-  function speak(text) {
-    if (!soundOn) return;
-    if (voice && window.speechSynthesis) {
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = 'am-ET';
-      u.voice = voice;
-      u.rate = 0.9;
-      speechSynthesis.cancel();
-      speechSynthesis.speak(u);
-    } else {
-      speakNet(text);
-    }
-  }
-  function toggleSound() {
-    soundOn = !soundOn;
-    document.getElementById('soundBtn').style.opacity = soundOn ? 1 : 0.45;
-    if (!soundOn && window.speechSynthesis) speechSynthesis.cancel();
-  }
-
-  /* ---- Beeps ---- */
-  var actx = null;
-  function beep(freq, dur, when) {
-    if (!soundOn) return;
-    try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      var o = actx.createOscillator(), g = actx.createGain();
-      o.frequency.value = freq; o.type = 'triangle'; g.gain.value = 0.08;
-      o.connect(g); g.connect(actx.destination);
-      var t = actx.currentTime + (when || 0);
-      o.start(t); o.stop(t + dur);
-    } catch (e) {}
-  }
-  function rumble() { for (var i = 0; i < 10; i++) beep(180 + (i % 3) * 90, 0.08, i * 0.1); }
-  function fanfare() { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.25, i * 0.18); }); }
-
-  /* ---- Lotto machine ---- */
-  function buildMachine() {
-    var m = document.getElementById('machine');
-    m.innerHTML = '';
-    for (var i = 0; i < 12; i++) {
-      var b = document.createElement('div');
-      b.className = 'mini';
-      b.style.background = colors[i % 5];
-      b.style.left = rand(8, 112) + 'px';
-      b.style.top = rand(8, 112) + 'px';
-      b.style.animationDelay = (-Math.random() * 0.5) + 's';
-      b.style.animationDuration = (0.35 + Math.random() * 0.3) + 's';
-      b.textContent = rand(1, 75);
-      m.appendChild(b);
-    }
-  }
-
-  /* ---- Card ---- */
-  function newCard() {
-    card = []; marked = []; won = false;
-    for (var c = 0; c < 5; c++) {
-      var lo = ranges[c][0], hi = ranges[c][1], nums = [];
-      while (nums.length < 5) { var x = rand(lo, hi); if (nums.indexOf(x) < 0) nums.push(x); }
-      card.push(nums);
-      marked.push([false, false, false, false, false]);
-    }
-    card[2][2] = 0; marked[2][2] = true;
-    called = [];
-    pool = [];
-    for (var i = 1; i <= 75; i++) pool.push(i);
-    document.getElementById('history').innerHTML = '';
-    document.getElementById('ball').innerHTML = '<small>-</small><span>?</span>';
-    render([]);
-  }
-
-  function completedLines() {
-    var lines = [], i, j, L;
-    for (i = 0; i < 5; i++) {
-      L = []; for (j = 0; j < 5; j++) L.push([i, j]); lines.push(L);
-      L = []; for (j = 0; j < 5; j++) L.push([j, i]); lines.push(L);
-    }
-    L = []; for (j = 0; j < 5; j++) L.push([j, j]); lines.push(L);
-    L = []; for (j = 0; j < 5; j++) L.push([j, 4 - j]); lines.push(L);
-    return lines.filter(function (line) {
-      return line.every(function (p) { return marked[p[0]][p[1]]; });
-    });
-  }
-
-  function render(newCells) {
-    var heads = document.getElementById('heads');
-    heads.innerHTML = '';
-    for (var i = 0; i < 5; i++) {
-      var d = document.createElement('div');
-      d.className = 'head'; d.style.background = colors[i]; d.textContent = letters[i];
-      heads.appendChild(d);
-    }
-    var winKeys = {};
-    completedLines().forEach(function (line) {
-      line.forEach(function (p) { winKeys[p[0] + ',' + p[1]] = true; });
-    });
-    var grid = document.getElementById('grid');
-    grid.innerHTML = '';
-    for (var r = 0; r < 5; r++) {
-      for (var c = 0; c < 5; c++) {
-        var b = document.createElement('div');
-        b.className = 'cell';
-        if (card[c][r] === 0) { b.classList.add('free'); b.textContent = '★'; }
-        else b.textContent = card[c][r];
-        if (marked[c][r]) {
-          b.classList.add('marked');
-          if (card[c][r] !== 0) b.style.background = colors[c];
-          if (newCells.indexOf(c + ',' + r) < 0) b.classList.add('still');
-        }
-        if (winKeys[c + ',' + r]) b.classList.add('line');
-        (function (cc, rr, el) { el.onclick = function () { tapCell(cc, rr, el); }; })(c, r, b);
-        grid.appendChild(b);
-      }
-    }
-  }
-
-  /* ---- Manual tap: only works for numbers that were really called ---- */
-  function tapCell(c, r, el) {
-    if (auto || card[c][r] === 0) return;
-    var n = card[c][r];
-    if (called.indexOf(n) < 0) {
-      el.classList.add('shake');
-      setTimeout(function () { el.classList.remove('shake'); }, 400);
-      return;
-    }
-    marked[c][r] = !marked[c][r];
-    if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
-    render(marked[c][r] ? [c + ',' + r] : []);
-  }
-
-  /* ---- Auto mode marks the number itself ---- */
-  function autoMark(n) {
-    var c = Math.floor((n - 1) / 15), cells = [];
-    for (var r = 0; r < 5; r++) {
-      if (card[c][r] === n) { marked[c][r] = true; cells.push(c + ',' + r); }
-    }
-    return cells;
-  }
-
-  function callNumber() {
-    if (busy || pool.length === 0 || won) return;
-    busy = true;
-    document.getElementById('callBtn').disabled = true;
-    var machine = document.getElementById('machine');
-    var ball = document.getElementById('ball');
-    ball.innerHTML = '<small>...</small><span>?</span>';
-    buildMachine();
-    machine.classList.add('spin');
-    rumble();
-
-    setTimeout(function () {
-      machine.classList.remove('spin');
-      var i = rand(0, pool.length - 1);
-      var n = pool.splice(i, 1)[0];
-      called.push(n);
-      var c = Math.floor((n - 1) / 15);
-
-      ball.innerHTML = '<small>' + letters[c] + '</small><span>' + n + '</span>';
-      ball.classList.remove('drop'); void ball.offsetWidth; ball.classList.add('drop');
-      beep(880, 0.15);
-
-      var chip = document.createElement('div');
-      chip.className = 'chip'; chip.style.background = colors[c];
-      chip.textContent = letters[c] + n;
-      var h = document.getElementById('history');
-      h.insertBefore(chip, h.firstChild);
-      if (h.children.length > 8) h.removeChild(h.lastChild);
-
-      playClip(n);
-      if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
-
-      if (auto) {
-        var cells = autoMark(n);
-        render(cells);
-        checkWin();
-      }
-      busy = false;
-      document.getElementById('callBtn').disabled = false;
-    }, 2200);
-  }
-
-  function checkWin() {
-    if (!won && completedLines().length > 0) {
-      won = true;
-      setTimeout(celebrate, 900);
-    }
-  }
-
-  /* manual mode: the player presses Bingo himself */
-  function claimBingo() {
-    if (won) return;
-    if (completedLines().length > 0) { won = true; render([]); celebrate(); }
-    else {
-      showMsg('ገና ቢንጎ አይደለም');
-      speak('ገና ቢንጎ አይደለም');
-    }
-  }
-
-  function celebrate() {
-    showMsg('BINGO!');
-    fanfare();
-    speak('ቢንጎ! እንኳን ደስ አለህ!');
-  }
-
-  function showMsg(t) {
-    var m = document.getElementById('msg');
-    m.textContent = t; m.classList.add('show');
-    setTimeout(function () { m.classList.remove('show'); }, 2200);
-  }
-
-  buildMachine();
-  newCard();
-  document.getElementById('bingoRow').style.display = 'flex';
-</script>
-</body>
-</html>
+<div class="screen" id="s-end">
+  <div class="timer" style="font-size:30px" id="endTxt">ዙሩ አልቋል</div>
+  <button class="main" id="againBtn">ቀጣይ ዙር</button>
+</div>
