@@ -384,7 +384,7 @@
       h.insertBefore(chip, h.firstChild);
       if (h.children.length > 8) h.removeChild(h.lastChild);
 
-      speak(letters[c] + ' ' + amharicNumber(n));
+      speak(['ቢ','አይ','ኤን','ጂ','ኦ'][c] + '፣ ' + amharicNumber(n));
       if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
 
       if (auto) {
